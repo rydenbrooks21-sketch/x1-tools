@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  body{margin:0;padding:14px;font:14px/1.4 "Segoe UI",Calibri,Arial,sans-serif;color:#242424;background:#fff}
+  h1{font-size:16px;margin:0 0 12px}
+  label{display:block;margin:12px 0 4px;font-weight:600}
+  input,select{width:100%;box-sizing:border-box;padding:6px 8px;font:inherit;border:1px solid #bbb;border-radius:2px}
+  button{margin:10px 6px 0 0;padding:6px 12px;font:inherit;border:1px solid #217346;background:#217346;color:#fff;border-radius:2px;cursor:pointer}
+  button.alt{background:#fff;color:#217346}
+  #msg{margin-top:12px;min-height:1.4em;color:#555;white-space:pre-wrap}
+  .hint{color:#666;font-size:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<h1>Settings</h1>
+
+<label for="key">API key</label>
+<input id="key" type="password" autocomplete="off" placeholder="Paste key here">
+<div class="hint" id="keyhint"></div>
+
+<label for="model">Model</label>
+<select id="model">
+  <option value="claude-haiku-5-5">Haiku 5.5 (lowest cost)</option>
+  <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+  <option value="claude-opus-5-5">Opus 5.5</option>
+</select>
+
+<button id="save">Save</button>
+<button id="test" class="alt">Test</button>
+<button id="clear" class="alt">Forget saved answers</button>
+<div id="msg"></div>
+
+<script>
+function $(id){return document.getElementById(id)}
+function say(t){$("msg").textContent=t}
+var st=null;
+
+async function get(k){try{return await st.getItem(k)}catch(e){return null}}
+
+Office.onReady(async function(){
+  st=OfficeRuntime.storage;
+  var key=await get("apiKey"), model=await get("model");
+  if(model)$("model").value=model;
+  $("keyhint").textContent=key?"A key is saved (ends in "+key.slice(-4)+"). Paste a new one to replace it.":"No key saved yet.";
+});
+
+$("save").onclick=async function(){
+  try{
+    var k=$("key").value.trim();
+    if(k)await st.setItem("apiKey",k);
+    await st.setItem("model",$("model").value);
+    $("key").value="";
+    var saved=await get("apiKey");
+    $("keyhint").textContent=saved?"A key is saved (ends in "+saved.slice(-4)+"). Paste a new one to replace it.":"No key saved yet.";
+    say("Saved.");
+  }catch(e){say("Could not save: "+e.message)}
+};
+
+$("test").onclick=async function(){
+  var key=$("key").value.trim()||await get("apiKey");
+  if(!key){say("Add a key first.");return}
+  say("Testing...");
+  try{
+    var r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{
+      "content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01",
+      "anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:$("model").value,max_tokens:16,messages:[{role:"user",content:"Reply with the word OK."}]})});
+    var d=await r.json();
+    say(r.ok?"Works. Reply: "+((d.content&&d.content[0]&&d.content[0].text)||"(empty)"):"Failed: "+((d.error&&d.error.message)||r.status));
+  }catch(e){say("Could not reach the service: "+e.message)}
+};
+
+$("clear").onclick=async function(){
+  try{
+    var keys=(await st.getKeys()).filter(function(k){return k.indexOf("a:")===0});
+    if(keys.length)await st.removeItems(keys);
+    say("Removed "+keys.length+" saved answer"+(keys.length===1?"":"s")+".");
+  }catch(e){say("Could not clear: "+e.message)}
+};
+</script>
+</body>
+</html>

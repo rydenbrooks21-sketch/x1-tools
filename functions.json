@@ -1,0 +1,32 @@
+{
+  "functions": [
+    {
+      "id": "ASK",
+      "name": "ASK",
+      "description": "Returns the answer to the question in a cell.",
+      "helpUrl": "https://example.com",
+      "parameters": [
+        {
+          "name": "question",
+          "description": "The question, usually a cell reference such as A1.",
+          "type": "string",
+          "dimensionality": "scalar"
+        },
+        {
+          "name": "model",
+          "description": "Optional model name. Leave blank to use the one saved in settings.",
+          "type": "string",
+          "dimensionality": "scalar",
+          "optional": true
+        }
+      ],
+      "result": {
+        "type": "string",
+        "dimensionality": "scalar"
+      },
+      "options": {
+        "cancelable": true
+      }
+    }
+  ]
+}
